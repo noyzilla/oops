@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [v1.29.0] - 2026-12-07
+
+### Added
+- **Direct SSH Container Image Streaming (`oops push`)**: Added `oops push <image>... [@<remote>] [-r, --remote <remote>]` to verify local Docker images via `docker image inspect` and stream gzip-compressed `docker save` archives directly into remote `docker load` over SSH without an external container registry, runnable from any project directory (`cmd/push.go`, `cmd/push_test.go`, `internal/remote/stream.go`, `internal/remote/stream_test.go`, `docs/specs/remote.md`, `docs/specs/cli.md`).
+- **Built-in English-Only AI Agent Skill (`skills/oops`)**: Added `skills/oops/SKILL.md` and installation/update documentation covering `<service>.oops`, `*.web.oops`, `<service>.<remote>`, `compose.<stack>.yaml`, `oops push`, `oops deploy`, `oops rx`, and `oops tunnel` across application repositories (`skills/oops/SKILL.md`, `docs/howto/ai-skill.md`, `README.md`).
+
 ## [v1.28.1] - 2026-11-27
 
 ### Fixed
