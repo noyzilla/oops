@@ -15,7 +15,7 @@ synapses: ["ARCHITECTURE.md", "CONTEXT.md", "docs/specs/oopsbox.md", "docs/specs
 
 ## Overview & Scope
 
-This specification defines the `oops remote` and `oops deploy` subsystem. It replaces server-side Git dependencies (bare repositories, hooks, and Git remotes) with a **Zero-Git Direct SSH Streaming Model**. Remote targets are managed locally as self-contained capsules (`/@<remote>/`), and deployments stream configuration manifests and directory overlays directly over SSH.
+This specification defines the `oops remote`, `oops deploy`, and `oops push` subsystem. It replaces server-side Git dependencies (bare repositories, hooks, and Git remotes) and external container registry boilerplate with a **Zero-Git Direct SSH Streaming Model**. Remote targets are managed locally as self-contained capsules (`/@<remote>/`), while deployments stream configuration manifests, directory overlays, and built Docker images directly over SSH.
 
 ## Domain Context & Ubiquitous Language
 
@@ -87,6 +87,7 @@ Oops adopts a clean, bidirectional synchronization model modeled after Git remot
 ```text
 Local Capsule (/@<remote>/) ───[oops remote push / oops deploy]───> Remote Server (~/oopsbox/)
 Local Capsule (/@<remote>/) <───[oops remote pull]────────────────── Remote Server (~/oopsbox/)
+Local Docker Daemon         ───[oops push <image>... @<remote>]───> Remote Docker Daemon
 Container Execution         ───[oops rx up / down / restart]──────> Remote Docker Daemon
 ```
 
@@ -118,6 +119,19 @@ Downloads configurations, overrides, and secrets from the remote server into the
   - Hard-excludes `data/**`, `backups/**`, `*.log`, `*.sock`, `.git/**` to prevent accidental multi-gigabyte data dumps into local capsules.
 - **Zero Local Mutation**: Writes exclusively into `/@<remote>/`. Root files remain untouched.
 
+#### Outgoing Container Image Delivery: `oops push <image>... [@<remote>]` [การส่ง Docker Image ผ่าน SSH โดยตรง]
+Streams one or more locally built container images directly into the remote server Docker daemon over SSH without requiring an external container registry:
+- **Argument & Workspace Resolution (`<image>... [@<remote>] [-r, --remote <remote>]`)**:
+  - Order-agnostic `@<remote>`: Accepts `@<remote>` before or after `<image>...` arguments, or via `-r` / `--remote`. Duplicate image references are deduplicated while preserving argument order.
+  - **Run-From-Anywhere Capability**: Resolves workspace via `ResolveWorkDir` (`-C/--dir`, `.`, `~/.oops/active_box`, `OOPSBOX_DIR`, `~/oopsbox`, `/opt/oopsbox`), allowing operators to execute `oops push myapp:latest @prod` directly from any application source repository outside `~/oopsbox`.
+  - **Default Remote & Ad-Hoc SSH Fallback**: When `@<remote>` is omitted, falls back to `@prod` or the first registered remote in `/@*/remote.yaml`; fails fast if zero remotes are registered. When `@<remote>` matches a registered capsule, uses `host` from `remote.yaml`; otherwise treats `@<user@host>` as a direct SSH destination.
+- **Pre-Flight Local Image Verification**:
+  - Executes `docker image inspect` locally for every target `<image>` prior to opening an SSH session, reporting `<os>/<arch>` and uncompressed size while failing fast if any image does not exist locally.
+- **Gzip-Compressed Single-Stream Pipeline**:
+  - Executes a single `docker save -- <images...>` stream (deduplicating shared layers across multiple images), compresses in-process via Go `compress/gzip`, and pipes directly into `ssh -o StrictHostKeyChecking=accept-new <host> "gzip -dc | docker load"`.
+  - **Integrity Guard on Source Error**: Finalizes the gzip trailer only when `docker save` exits cleanly (`Exit Code 0`), ensuring remote `gzip -dc` rejects truncated archives if local export fails mid-stream.
+  - **Remote Execution Guard**: `oops rx` explicitly rejects forwarding `push` (`oops rx push`) because image streaming originates from the local workstation.
+
 ### 4. Remote Server Management & Execution Commands
 - **List Remotes (`oops remote list`)**: Discovers and prints all registered environments by reading `/@*/remote.yaml`.
 - **Remote Setup (`oops remote setup [@<remote>]`)**: Installs or upgrades `docker-compose-plugin` and `oops` CLI binary to the latest version on the remote server over SSH.
@@ -143,6 +157,7 @@ Downloads configurations, overrides, and secrets from the remote server into the
 | `oops remote push` | `[/<stack1>,/<stack2>] [@<remote>]` | Streams manifests and capsule overlay to remote server (filtered by `.oopsallow`; pure delivery, no auto-start) |
 | `oops remote pull` | `[/<stack1>,/<stack2>] [@<remote>]` | Downloads remote configs and manifests into local capsule `/@<remote>/` (filtered by `.oopsallow`) |
 | `oops deploy` | `[/<stack1>,/<stack2>] [@<remote>]` | Exact ergonomic alias for `oops remote push` |
+| `oops push` | `<image>... [@<remote>] [-r, --remote <remote>]` | Streams local Docker images compressed with gzip over SSH directly into remote `docker load` |
 | `oops remote list` | *(none)* | Discovers and lists all registered remotes |
 | `oops remote remove` | `@<remote>` | Removes registered remote capsule directory `/@<remote>/` |
 | `oops rx` | `[@<remote>] <oops-cmd> [args...]` | Forwards oops command over SSH to remote target (e.g. `oops rx up /crm`, `oops rx ps`) |
@@ -151,13 +166,14 @@ Downloads configurations, overrides, and secrets from the remote server into the
 
 ## Dependency & Blast-Radius Matrix
 
-- **Upstream Callers**: Developer terminal (`oops remote`, `oops deploy`, `oops rx`).
-- **Downstream Dependencies**: Native SSH client (`ssh`, `scp`), remote Docker daemon.
+- **Upstream Callers**: Developer terminal (`oops remote`, `oops deploy`, `oops push`, `oops rx`).
+- **Downstream Dependencies**: Local Docker CLI (`docker image inspect`, `docker save`), native SSH client (`ssh`, `scp`), remote Docker daemon (`docker load`).
 - **Bounded Blast Radius**:
   - `cmd/remote.go`: CLI commands for remote server management, `connect`, `push`, `pull`, `list`, `remove`.
   - `cmd/deploy.go`: CLI command for streaming deployment (delegates to push).
+  - `cmd/push.go`: CLI command for direct SSH container image streaming (`oops push`).
   - `cmd/rx.go`: CLI command for remote command forwarding.
-  - `internal/remote/`: Connection resolver, remote config loader, SSH streamer.
+  - `internal/remote/`: Connection resolver, remote config loader, SSH tar and Docker image streamer.
   - `internal/sync/`: `.oopsallow` whitelist filter engine for bidirectional sync.
 
 ---
@@ -170,3 +186,4 @@ Downloads configurations, overrides, and secrets from the remote server into the
   - `oops remote list` accurately lists all directories matching `/@*/remote.yaml`.
   - `oops remote push @prod` / `oops deploy @prod` streams selective stack/services and capsule overlay without running `docker compose up -d`.
   - `oops remote pull @prod` downloads remote configs matching `.oopsallow` into `/@prod/` without downloading `data/` or `backups/`.
+  - `oops push myapp:latest @prod` verifies `myapp:latest` locally via `docker image inspect` and streams the gzip-compressed `docker save` archive over SSH into remote `docker load` from any local directory.

@@ -242,6 +242,7 @@ func init() {
 	rootCmd.AddCommand(newLogsCmd())
 	rootCmd.AddCommand(newAccessLogCmd())
 	rootCmd.AddCommand(newPullCmd())
+	rootCmd.AddCommand(newPushCmd())
 	rootCmd.AddCommand(newUpdateCmd())
 	rootCmd.AddCommand(newSwitchCmd())
 	rootCmd.AddCommand(newDBCmd())

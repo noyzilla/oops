@@ -151,6 +151,7 @@ For each matched service in target order:
 | `oops stats` | `[targets...] [--no-stream] [-a, --all] [--full, -fl]` | Real-time container resource telemetry stream (`CONTAINER ID`, `STACK`, `NAME`, `CPU%`, `MEM%`, `MEM LM / US (GB)`, `NET I/O (GB)`, `BLOCK I/O (GB)`, `PIDS`) formatted for split-terminal screens by default with 3-decimal dual-metrics and strict slash alignment. Use `--full` (`-fl`) for expanded multi-column layout with separate metric columns |
 | `oops logs` | `[targets...] [--tail 50] [-f]` | Tail service logs |
 | `oops pull` | `[targets...] [--all]` | Pulls images for targets |
+| `oops push` | `<image>... [@<remote>] [-r, --remote <remote>]` | Streams local Docker images compressed with gzip directly to remote Docker daemon over SSH |
 | `oops update` | `[targets...] [--all] [-i <img/alias>] [-w 0s]` | Executes sequential rolling update with health check |
 | `oops db` | `<mysql\|postgres\|redis>[:<target>] <action>` | DB provisioning: `create`, `readonly`, `passwd`, `list`, `drop`, `repair` |
 | `oops backup` | `[-r 7d]` | Full backup (DB + volumes) and retention prune |

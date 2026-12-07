@@ -28,7 +28,7 @@ func HandleDynamicRxCommands(args []string) (bool, error) {
 	}
 
 	action := commandArgs[0]
-	if action == "remote" || action == "deploy" || action == "rx" {
+	if action == "remote" || action == "deploy" || action == "push" || action == "rx" {
 		return true, fmt.Errorf("cannot execute '%s' command inside 'oops rx'", action)
 	}
 
