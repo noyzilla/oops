@@ -173,10 +173,13 @@ oops selfupdate
 oops selfupdate --check
 ```
 
-### Remote Server Management & Symmetric Push/Pull
+### Remote Server Management, Image Push & Symmetric Push/Pull
 ```bash
 # Connect and initialize remote host capsule (/@<remote>/)
 oops remote connect @prod:~/oopsbox
+
+# Stream locally built Docker image(s) directly to remote Docker daemon over SSH (no external registry needed)
+oops push crm-api:latest @prod
 
 # Outgoing delivery: streams manifests & capsule overlay via .oopsallow (pure delivery)
 oops remote push /crm @prod
@@ -280,6 +283,14 @@ alias oops='docker run --rm -i \
   ghcr.io/noyzilla/oops:latest'
 ```
 
+### AI Coding Agent Skill (`skills/oops`)
+Install the built-in English-only `oops` skill globally so AI agents across any new project automatically understand `<service>.oops`, `*.web.oops`, `compose.<stack>.yaml`, `oops push`, `oops deploy`, `oops rx`, and `oops tunnel`:
+```bash
+mkdir -p ~/.gemini/config/skills
+ln -sfn "$(pwd)/skills/oops" ~/.gemini/config/skills/oops
+```
+See [Installing & Using the Oops AI Skill](docs/howto/ai-skill.md) for standalone `curl` updates and the recommended `AGENTS.md` snippet for application repos.
+
 ---
 
 ## Architecture & Specifications
@@ -287,6 +298,7 @@ alias oops='docker run --rm -i \
 - [System Architecture](ARCHITECTURE.md)
 - [Domain Glossary & Ubiquitous Language](CONTEXT.md)
 - [Oopsbox Master Blueprint Guide](oopsbox/README.md)
+- [Installing & Using the Oops AI Skill](docs/howto/ai-skill.md)
 - [CLI Orchestration Specification](docs/specs/cli.md)
 - [Oopsbox Workstation Tooling Specification](docs/specs/oopsbox.md)
 - [Remote Server Management & SSH Streaming Specification](docs/specs/remote.md)

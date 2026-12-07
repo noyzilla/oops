@@ -11,6 +11,7 @@ Comprehensive operational manuals, procedural how-to guides, and runbooks across
 
 ### Getting Started & Local Environment
 - [Local Development Setup](local-setup.md) — Toolchain installation, environment setup, and dependency management.
+- [Installing & Using the Oops AI Skill](ai-skill.md) — Global AI skill installation, automatic updates, and `AGENTS.md` project snippet.
 
 ### Database & Migrations
 - [Database Migration & Rollback](db-migration.md) — Running schema migrations, inspecting database state, and reverting failed changes.
